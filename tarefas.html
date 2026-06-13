@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="escuro">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Organizador Pro - Tarefas</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <button class="sidebar-toggle">☰</button>
+    <aside class="sidebar">
+        <div class="sidebar-header"><div class="sidebar-logo">OP</div><span class="sidebar-title">Organizador Pro</span></div>
+        <nav class="sidebar-nav">
+            <div class="nav-section"><div class="nav-section-title">Principal</div>
+                <a href="/dashboard" class="nav-item" data-page="dashboard"><span class="nav-icon">📊</span><span class="nav-text">Dashboard</span></a>
+                <a href="/projetos" class="nav-item" data-page="projetos"><span class="nav-icon">📁</span><span class="nav-text">Projetos</span></a>
+                <a href="/tarefas" class="nav-item active" data-page="tarefas"><span class="nav-icon">✅</span><span class="nav-text">Tarefas</span></a>
+                <a href="/calendario" class="nav-item" data-page="calendario"><span class="nav-icon">📅</span><span class="nav-text">Calendário</span></a>
+            </div>
+            <div class="nav-section"><div class="nav-section-title">Produtividade</div>
+                <a href="/estudos" class="nav-item" data-page="estudos"><span class="nav-icon">📚</span><span class="nav-text">Estudos</span></a>
+                <a href="/notas" class="nav-item" data-page="notas"><span class="nav-icon">📝</span><span class="nav-text">Notas</span></a>
+                <a href="/metas" class="nav-item" data-page="metas"><span class="nav-icon">🎯</span><span class="nav-text">Metas</span></a>
+            </div>
+            <div class="nav-section"><div class="nav-section-title">Sistema</div>
+                <a href="/configuracoes" class="nav-item" data-page="configuracoes"><span class="nav-icon">⚙️</span><span class="nav-text">Configurações</span></a>
+            </div>
+        </nav>
+        <div class="sidebar-footer"><div class="user-info-mini"><div class="user-avatar-mini">U</div><span class="user-name-mini">Usuário</span></div></div>
+    </aside>
+
+    <main class="main-content">
+        <div class="topbar">
+            <div><h1 class="page-title">Tarefas</h1><p class="page-subtitle">Gerencie suas tarefas diárias</p></div>
+            <div class="topbar-actions">
+                <div class="search-box">
+                    <span class="search-icon">🔍</span>
+                    <input type="text" class="form-input" id="busca-tarefa" placeholder="Buscar tarefas..." oninput="carregarTarefas()">
+                </div>
+                <select class="form-select" id="filtro-prioridade" onchange="carregarTarefas()" style="width:auto;">
+                    <option value="">Todas prioridades</option>
+                    <option value="alta">Alta</option>
+                    <option value="media">Média</option>
+                    <option value="baixa">Baixa</option>
+                </select>
+                <select class="form-select" id="filtro-status" onchange="carregarTarefas()" style="width:auto;">
+                    <option value="">Todas</option>
+                    <option value="0">Pendentes</option>
+                    <option value="1">Concluídas</option>
+                </select>
+                <button class="btn btn-primary" onclick="abrirModal('modal-tarefa')">+ Nova Tarefa</button>
+            </div>
+        </div>
+
+        <div id="tarefas-container"><div class="loading-spinner"></div></div>
+
+        <!-- Modal Tarefa -->
+        <div class="modal-overlay" id="modal-tarefa">
+            <div class="modal">
+                <div class="modal-header">
+                    <h2 class="modal-title" id="modal-tarefa-title">Nova Tarefa</h2>
+                    <button class="modal-close" onclick="fecharModal('modal-tarefa')">×</button>
+                </div>
+                <form id="form-tarefa" onsubmit="salvarTarefa(event)">
+                    <div class="modal-body">
+                        <input type="hidden" id="tarefa-id">
+                        <div class="form-group">
+                            <label class="form-label">Título</label>
+                            <input type="text" class="form-input" id="tarefa-titulo" placeholder="O que precisa ser feito?" required>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Descrição</label>
+                            <textarea class="form-textarea" id="tarefa-descricao" placeholder="Detalhes da tarefa"></textarea>
+                        </div>
+                        <div class="grid grid-2">
+                            <div class="form-group">
+                                <label class="form-label">Prioridade</label>
+                                <select class="form-select" id="tarefa-prioridade">
+                                    <option value="baixa">Baixa</option>
+                                    <option value="media" selected>Média</option>
+                                    <option value="alta">Alta</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">Data de Vencimento</label>
+                                <input type="date" class="form-input" id="tarefa-data">
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Projeto (opcional)</label>
+                            <select class="form-select" id="tarefa-projeto">
+                                <option value="">Nenhum</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" onclick="fecharModal('modal-tarefa')">Cancelar</button>
+                        <button type="submit" class="btn btn-primary">Salvar</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </main>
+
+    <script src="/js/api.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', async () => {
+            if (!verificarAutenticacao()) return;
+            await carregarProjetosSelect();
+            await carregarTarefas();
+        });
+
+        async function carregarProjetosSelect() {
+            try {
+                const projetos = await API.get('/projetos');
+                const select = document.getElementById('tarefa-projeto');
+                projetos.forEach(p => {
+                    const opt = document.createElement('option');
+                    opt.value = p.id;
+                    opt.textContent = p.nome;
+                    select.appendChild(opt);
+                });
+            } catch (e) {}
+        }
+
+        async function carregarTarefas() {
+            const busca = document.getElementById('busca-tarefa').value;
+            const prioridade = document.getElementById('filtro-prioridade').value;
+            const concluida = document.getElementById('filtro-status').value;
+
+            let query = '?';
+            if (busca) query += `busca=${busca}&`;
+            if (prioridade) query += `prioridade=${prioridade}&`;
+            if (concluida !== '') query += `concluida=${concluida}`;
+
+            try {
+                const tarefas = await API.get('/tarefas' + query);
+                const container = document.getElementById('tarefas-container');
+
+                if (tarefas.length === 0) {
+                    container.innerHTML = `<div class="empty-state"><div class="empty-state-icon">✅</div><h3 class="empty-state-title">Nenhuma tarefa encontrada</h3><p class="empty-state-text">Crie sua primeira tarefa para começar.</p><button class="btn btn-primary" onclick="abrirModal('modal-tarefa')">+ Nova Tarefa</button></div>`;
+                    return;
+                }
+
+                container.innerHTML = `<div class="table-container"><table><thead><tr><th></th><th>Título</th><th>Prioridade</th><th>Projeto</th><th>Vencimento</th><th>Ações</th></tr></thead><tbody>${tarefas.map(t => criarLinhaTarefa(t)).join('')}</tbody></table></div>`;
+            } catch (error) {
+                showToast(error.message, 'error');
+            }
+        }
+
+        function criarLinhaTarefa(tarefa) {
+            return `<tr>
+                <td><div class="checkbox-wrapper" onclick="alternarTarefa(${tarefa.id})"><div class="checkbox-custom ${tarefa.concluida ? 'checked' : ''}"></div></div></td>
+                <td style="${tarefa.concluida ? 'text-decoration:line-through;color:var(--text-muted)' : ''}">${tarefa.titulo}</td>
+                <td><span class="priority-${tarefa.prioridade}">● ${tarefa.prioridade}</span></td>
+                <td>${tarefa.projeto_id ? `#${tarefa.projeto_id}` : '-'}</td>
+                <td>${formatarData(tarefa.data_vencimento)}</td>
+                <td>
+                    <button class="btn-icon" onclick="editarTarefa(${tarefa.id})" style="width:28px;height:28px;font-size:12px;">✏️</button>
+                    <button class="btn-icon" onclick="excluirTarefa(${tarefa.id})" style="width:28px;height:28px;font-size:12px;">🗑️</button>
+                </td>
+            </tr>`;
+        }
+
+        async function alternarTarefa(id) {
+            try { await API.patch(`/tarefas/${id}/toggle`); await carregarTarefas(); }
+            catch (error) { showToast(error.message, 'error'); }
+        }
+
+        function editarTarefa(id) {
+            API.get(`/tarefas/${id}`).then(t => {
+                document.getElementById('modal-tarefa-title').textContent = 'Editar Tarefa';
+                document.getElementById('tarefa-id').value = t.id;
+                document.getElementById('tarefa-titulo').value = t.titulo;
+                document.getElementById('tarefa-descricao').value = t.descricao || '';
+                document.getElementById('tarefa-prioridade').value = t.prioridade;
+                document.getElementById('tarefa-data').value = t.data_vencimento || '';
+                document.getElementById('tarefa-projeto').value = t.projeto_id || '';
+                abrirModal('modal-tarefa');
+            }).catch(e => showToast(e.message, 'error'));
+        }
+
+        async function salvarTarefa(e) {
+            e.preventDefault();
+            const id = document.getElementById('tarefa-id').value;
+            const dados = {
+                titulo: document.getElementById('tarefa-titulo').value,
+                descricao: document.getElementById('tarefa-descricao').value,
+                prioridade: document.getElementById('tarefa-prioridade').value,
+                data_vencimento: document.getElementById('tarefa-data').value || null,
+                projeto_id: document.getElementById('tarefa-projeto').value || null
+            };
+
+            try {
+                mostrarLoading();
+                if (id) { await API.put(`/tarefas/${id}`, dados); showToast('Tarefa atualizada!', 'success'); }
+                else { await API.post('/tarefas', dados); showToast('Tarefa criada!', 'success'); }
+                fecharModal('modal-tarefa');
+                document.getElementById('form-tarefa').reset();
+                document.getElementById('tarefa-id').value = '';
+                await carregarTarefas();
+                esconderLoading();
+            } catch (error) { esconderLoading(); showToast(error.message, 'error'); }
+        }
+
+        async function excluirTarefa(id) {
+            if (!confirm('Excluir tarefa?')) return;
+            try { await API.delete(`/tarefas/${id}`); showToast('Tarefa excluída!', 'success'); await carregarTarefas(); }
+            catch (error) { showToast(error.message, 'error'); }
+        }
+    </script>
+</body>
+</html>

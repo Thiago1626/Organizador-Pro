@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="escuro">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Organizador Pro - Dashboard</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    <!-- Sidebar Toggle (Mobile) -->
+    <button class="sidebar-toggle" aria-label="Abrir menu">☰</button>
+
+    <!-- Sidebar -->
+    <aside class="sidebar">
+        <div class="sidebar-header">
+            <div class="sidebar-logo">OP</div>
+            <span class="sidebar-title">Organizador Pro</span>
+        </div>
+        <nav class="sidebar-nav">
+            <div class="nav-section">
+                <div class="nav-section-title">Principal</div>
+                <a href="/dashboard" class="nav-item" data-page="dashboard">
+                    <span class="nav-icon">📊</span>
+                    <span class="nav-text">Dashboard</span>
+                </a>
+                <a href="/projetos" class="nav-item" data-page="projetos">
+                    <span class="nav-icon">📁</span>
+                    <span class="nav-text">Projetos</span>
+                </a>
+                <a href="/tarefas" class="nav-item" data-page="tarefas">
+                    <span class="nav-icon">✅</span>
+                    <span class="nav-text">Tarefas</span>
+                </a>
+                <a href="/calendario" class="nav-item" data-page="calendario">
+                    <span class="nav-icon">📅</span>
+                    <span class="nav-text">Calendário</span>
+                </a>
+            </div>
+            <div class="nav-section">
+                <div class="nav-section-title">Produtividade</div>
+                <a href="/estudos" class="nav-item" data-page="estudos">
+                    <span class="nav-icon">📚</span>
+                    <span class="nav-text">Estudos</span>
+                </a>
+                <a href="/notas" class="nav-item" data-page="notas">
+                    <span class="nav-icon">📝</span>
+                    <span class="nav-text">Notas</span>
+                </a>
+                <a href="/metas" class="nav-item" data-page="metas">
+                    <span class="nav-icon">🎯</span>
+                    <span class="nav-text">Metas</span>
+                </a>
+            </div>
+            <div class="nav-section">
+                <div class="nav-section-title">Sistema</div>
+                <a href="/configuracoes" class="nav-item" data-page="configuracoes">
+                    <span class="nav-icon">⚙️</span>
+                    <span class="nav-text">Configurações</span>
+                </a>
+            </div>
+        </nav>
+        <div class="sidebar-footer">
+            <div class="user-info-mini">
+                <div class="user-avatar-mini">U</div>
+                <span class="user-name-mini">Usuário</span>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-content">
+        <div class="topbar">
+            <div>
+                <h1 class="page-title">Dashboard</h1>
+                <p class="page-subtitle">Visão geral do seu progresso</p>
+            </div>
+            <div class="topbar-actions">
+                <span id="data-atual" style="color:var(--text-secondary);font-size:14px;"></span>
+            </div>
+        </div>
+
+        <!-- Stats Cards -->
+        <div class="stats-grid" id="stats-grid">
+            <div class="stat-card">
+                <div class="stat-icon">📁</div>
+                <div class="stat-value" id="stat-projetos">0</div>
+                <div class="stat-label">Projetos</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon">✅</div>
+                <div class="stat-value" id="stat-tarefas">0</div>
+                <div class="stat-label">Tarefas</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon">📚</div>
+                <div class="stat-value" id="stat-estudos">0h</div>
+                <div class="stat-label">Horas de Estudo</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon">🎯</div>
+                <div class="stat-value" id="stat-metas">0</div>
+                <div class="stat-label">Metas Concluídas</div>
+            </div>
+        </div>
+
+        <!-- Charts -->
+        <div class="grid grid-2" style="margin-bottom:20px;">
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="card-title">Tarefas Concluídas (7 dias)</h3>
+                </div>
+                <canvas id="chart-tarefas" height="200"></canvas>
+            </div>
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="card-title">Horas de Estudo por Matéria</h3>
+                </div>
+                <canvas id="chart-estudos" height="200"></canvas>
+            </div>
+        </div>
+
+        <div class="grid grid-2">
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="card-title">Progresso dos Projetos</h3>
+                </div>
+                <canvas id="chart-projetos" height="200"></canvas>
+            </div>
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="card-title">Metas por Mês</h3>
+                </div>
+                <canvas id="chart-metas" height="200"></canvas>
+            </div>
+        </div>
+    </main>
+
+    <script src="/js/api.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', async () => {
+            if (!verificarAutenticacao()) return;
+
+            // Data atual
+            const agora = new Date();
+            document.getElementById('data-atual').textContent = 
+                agora.toLocaleDateString('pt-BR', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+
+            try {
+                mostrarLoading();
+                
+                // Carregar estatísticas
+                const stats = await API.get('/dashboard/estatisticas');
+                document.getElementById('stat-projetos').textContent = stats.projetos.total;
+                document.getElementById('stat-tarefas').textContent = stats.tarefas.total;
+                document.getElementById('stat-estudos').textContent = stats.estudos.total_horas + 'h';
+                document.getElementById('stat-metas').textContent = stats.metas.concluidas;
+
+                // Carregar dados dos gráficos
+                const graficos = await API.get('/dashboard/graficos');
+                
+                // Gráfico de Tarefas
+                if (graficos.tarefasPorDia.length > 0) {
+                    new Chart(document.getElementById('chart-tarefas'), {
+                        type: 'line',
+                        data: {
+                            labels: graficos.tarefasPorDia.map(t => formatarData(t.data)),
+                            datasets: [{
+                                label: 'Tarefas',
+                                data: graficos.tarefasPorDia.map(t => t.total),
+                                borderColor: '#7c5cfc',
+                                backgroundColor: 'rgba(124, 92, 252, 0.1)',
+                                fill: true,
+                                tension: 0.4
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            plugins: { legend: { display: false } },
+                            scales: {
+                                y: { beginAtZero: true, ticks: { stepSize: 1 } },
+                                x: { grid: { display: false } }
+                            }
+                        }
+                    });
+                }
+
+                // Gráfico de Estudos
+                if (graficos.horasPorMateria.length > 0) {
+                    new Chart(document.getElementById('chart-estudos'), {
+                        type: 'doughnut',
+                        data: {
+                            labels: graficos.horasPorMateria.map(m => m.materia),
+                            datasets: [{
+                                data: graficos.horasPorMateria.map(m => m.total),
+                                backgroundColor: ['#7c5cfc', '#51cf66', '#fcc419', '#ff6b6b', '#22b8cf']
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            plugins: {
+                                legend: { position: 'bottom' }
+                            }
+                        }
+                    });
+                }
+
+                // Gráfico de Projetos
+                if (graficos.progressoProjetos.length > 0) {
+                    new Chart(document.getElementById('chart-projetos'), {
+                        type: 'bar',
+                        data: {
+                            labels: graficos.progressoProjetos.map(p => p.nome.substring(0, 15) + '...'),
+                            datasets: [{
+                                label: 'Progresso (%)',
+                                data: graficos.progressoProjetos.map(p => p.progresso),
+                                backgroundColor: '#7c5cfc',
+                                borderRadius: 4
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            plugins: { legend: { display: false } },
+                            scales: {
+                                y: { beginAtZero: true, max: 100 }
+                            }
+                        }
+                    });
+                }
+
+                // Gráfico de Metas
+                if (graficos.metasPorMes.length > 0) {
+                    new Chart(document.getElementById('chart-metas'), {
+                        type: 'bar',
+                        data: {
+                            labels: graficos.metasPorMes.map(m => m.mes),
+                            datasets: [
+                                {
+                                    label: 'Total',
+                                    data: graficos.metasPorMes.map(m => m.total),
+                                    backgroundColor: '#5c5f66',
+                                    borderRadius: 4
+                                },
+                                {
+                                    label: 'Concluídas',
+                                    data: graficos.metasPorMes.map(m => m.concluidas),
+                                    backgroundColor: '#51cf66',
+                                    borderRadius: 4
+                                }
+                            ]
+                        },
+                        options: {
+                            responsive: true,
+                            plugins: { legend: { position: 'bottom' } },
+                            scales: {
+                                y: { beginAtZero: true }
+                            }
+                        }
+                    });
+                }
+
+                esconderLoading();
+            } catch (error) {
+                esconderLoading();
+                showToast(error.message, 'error');
+            }
+        });
+    </script>
+</body>
+</html>

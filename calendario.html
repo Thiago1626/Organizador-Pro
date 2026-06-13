@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="escuro">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Organizador Pro - Calendário</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <button class="sidebar-toggle">☰</button>
+    <aside class="sidebar">
+        <div class="sidebar-header"><div class="sidebar-logo">OP</div><span class="sidebar-title">Organizador Pro</span></div>
+        <nav class="sidebar-nav">
+            <div class="nav-section"><div class="nav-section-title">Principal</div>
+                <a href="/dashboard" class="nav-item" data-page="dashboard"><span class="nav-icon">📊</span><span class="nav-text">Dashboard</span></a>
+                <a href="/projetos" class="nav-item" data-page="projetos"><span class="nav-icon">📁</span><span class="nav-text">Projetos</span></a>
+                <a href="/tarefas" class="nav-item" data-page="tarefas"><span class="nav-icon">✅</span><span class="nav-text">Tarefas</span></a>
+                <a href="/calendario" class="nav-item active" data-page="calendario"><span class="nav-icon">📅</span><span class="nav-text">Calendário</span></a>
+            </div>
+            <div class="nav-section"><div class="nav-section-title">Produtividade</div>
+                <a href="/estudos" class="nav-item" data-page="estudos"><span class="nav-icon">📚</span><span class="nav-text">Estudos</span></a>
+                <a href="/notas" class="nav-item" data-page="notas"><span class="nav-icon">📝</span><span class="nav-text">Notas</span></a>
+                <a href="/metas" class="nav-item" data-page="metas"><span class="nav-icon">🎯</span><span class="nav-text">Metas</span></a>
+            </div>
+            <div class="nav-section"><div class="nav-section-title">Sistema</div>
+                <a href="/configuracoes" class="nav-item" data-page="configuracoes"><span class="nav-icon">⚙️</span><span class="nav-text">Configurações</span></a>
+            </div>
+        </nav>
+        <div class="sidebar-footer"><div class="user-info-mini"><div class="user-avatar-mini">U</div><span class="user-name-mini">Usuário</span></div></div>
+    </aside>
+    <main class="main-content">
+        <div class="topbar">
+            <div><h1 class="page-title">Calendário</h1><p class="page-subtitle">Visualize e gerencie seus eventos</p></div>
+            <div class="topbar-actions"><button class="btn btn-primary" onclick="abrirModal('modal-evento')">+ Novo Evento</button></div>
+        </div>
+
+        <div class="card" style="margin-bottom:20px;">
+            <div class="calendar-header">
+                <div class="calendar-nav">
+                    <button class="btn-icon" onclick="navegarMes(-1)">◀</button>
+                    <h2 class="calendar-title" id="mes-ano">Junho 2026</h2>
+                    <button class="btn-icon" onclick="navegarMes(1)">▶</button>
+                </div>
+                <button class="btn btn-secondary btn-sm" onclick="irParaHoje()">Hoje</button>
+            </div>
+            <div class="calendar-grid" id="calendario-grid"></div>
+        </div>
+
+        <div class="grid grid-2">
+            <div class="card">
+                <div class="card-header"><h3 class="card-title">Eventos</h3></div>
+                <div id="eventos-lista"><p style="color:var(--text-muted)">Nenhum evento hoje</p></div>
+            </div>
+            <div class="card">
+                <div class="card-header"><h3 class="card-title">Tarefas com Prazo</h3></div>
+                <div id="tarefas-calendario"><p style="color:var(--text-muted)">Nenhuma tarefa com prazo</p></div>
+            </div>
+        </div>
+
+        <div class="modal-overlay" id="modal-evento">
+            <div class="modal">
+                <div class="modal-header"><h2 class="modal-title">Novo Evento</h2><button class="modal-close" onclick="fecharModal('modal-evento')">×</button></div>
+                <form id="form-evento" onsubmit="salvarEvento(event)">
+                    <div class="modal-body">
+                        <input type="hidden" id="evento-id">
+                        <div class="form-group"><label class="form-label">Título</label><input type="text" class="form-input" id="evento-titulo" required></div>
+                        <div class="form-group"><label class="form-label">Descrição</label><textarea class="form-textarea" id="evento-descricao"></textarea></div>
+                        <div class="grid grid-2">
+                            <div class="form-group"><label class="form-label">Data</label><input type="date" class="form-input" id="evento-data" required></div>
+                            <div class="form-group"><label class="form-label">Hora</label><input type="time" class="form-input" id="evento-hora"></div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" onclick="fecharModal('modal-evento')">Cancelar</button>
+                        <button type="submit" class="btn btn-primary">Salvar</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </main>
+
+    <script src="/js/api.js"></script>
+    <script>
+        let mesAtual = new Date().getMonth();
+        let anoAtual = new Date().getFullYear();
+
+        document.addEventListener('DOMContentLoaded', () => { if (!verificarAutenticacao()) return; renderizarCalendario(); carregarEventos(); carregarTarefasCalendario(); });
+        document.getElementById('evento-data').valueAsDate = new Date();
+
+        function navegarMes(delta) { mesAtual += delta; if (mesAtual > 11) { mesAtual = 0; anoAtual++; } if (mesAtual < 0) { mesAtual = 11; anoAtual--; } renderizarCalendario(); carregarEventos(); }
+        function irParaHoje() { mesAtual = new Date().getMonth(); anoAtual = new Date().getFullYear(); renderizarCalendario(); carregarEventos(); }
+
+        function renderizarCalendario() {
+            const grid = document.getElementById('calendario-grid');
+            const meses = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+            document.getElementById('mes-ano').textContent = `${meses[mesAtual]} ${anoAtual}`;
+
+            const primeiroDia = new Date(anoAtual, mesAtual, 1).getDay();
+            const ultimoDia = new Date(anoAtual, mesAtual + 1, 0).getDate();
+            const hoje = new Date();
+
+            let html = '<div class="calendar-day-header">Dom</div><div class="calendar-day-header">Seg</div><div class="calendar-day-header">Ter</div><div class="calendar-day-header">Qua</div><div class="calendar-day-header">Qui</div><div class="calendar-day-header">Sex</div><div class="calendar-day-header">Sáb</div>';
+
+            for (let i = 0; i < primeiroDia; i++) html += '<div class="calendar-day other-month"></div>';
+
+            for (let dia = 1; dia <= ultimoDia; dia++) {
+                const isHoje = dia === hoje.getDate() && mesAtual === hoje.getMonth() && anoAtual === hoje.getFullYear();
+                html += `<div class="calendar-day ${isHoje ? 'today' : ''}" onclick="selecionarDia(${anoAtual},${mesAtual + 1},${dia})"><span class="calendar-day-number">${dia}</span></div>`;
+            }
+
+            grid.innerHTML = html;
+        }
+
+        function selecionarDia(ano, mes, dia) {
+            document.getElementById('evento-data').value = `${ano}-${String(mes).padStart(2,'0')}-${String(dia).padStart(2,'0')}`;
+            abrirModal('modal-evento');
+        }
+
+        async function carregarEventos() {
+            try {
+                const eventos = await API.get(`/calendario?mes=${mesAtual + 1}&ano=${anoAtual}`);
+                const lista = document.getElementById('eventos-lista');
+                const eventosHoje = eventos.filter(e => e.data_evento === new Date().toISOString().split('T')[0]);
+
+                if (eventosHoje.length === 0) {
+                    lista.innerHTML = '<p style="color:var(--text-muted)">Nenhum evento hoje</p>';
+                } else {
+                    lista.innerHTML = eventosHoje.map(e => `<div style="display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--border-light);"><span style="font-size:20px;">📅</span><div><strong>${e.titulo}</strong><br><small style="color:var(--text-muted)">${e.hora_evento || 'Dia inteiro'}</small></div></div>`).join('');
+                }
+
+                // Adicionar eventos ao calendário
+                document.querySelectorAll('.calendar-day').forEach(day => day.querySelectorAll('.calendar-event').forEach(e => e.remove()));
+                eventos.forEach(e => {
+                    const dia = parseInt(e.data_evento.split('-')[2]);
+                    const cells = document.querySelectorAll('.calendar-day');
+                    cells.forEach(cell => {
+                        const num = cell.querySelector('.calendar-day-number');
+                        if (num && parseInt(num.textContent) === dia) {
+                            const eventEl = document.createElement('div');
+                            eventEl.className = 'calendar-event';
+                            eventEl.style.background = 'rgba(124,92,252,0.3)';
+                            eventEl.style.color = '#7c5cfc';
+                            eventEl.textContent = e.titulo.substring(0, 10);
+                            cell.appendChild(eventEl);
+                        }
+                    });
+                });
+            } catch (e) {}
+        }
+
+        async function carregarTarefasCalendario() {
+            try {
+                const tarefas = await API.get('/calendario/tarefas');
+                const container = document.getElementById('tarefas-calendario');
+                const tarefasHoje = tarefas.filter(t => t.data_evento === new Date().toISOString().split('T')[0]);
+
+                if (tarefasHoje.length === 0) {
+                    container.innerHTML = '<p style="color:var(--text-muted)">Nenhuma tarefa com prazo hoje</p>';
+                } else {
+                    container.innerHTML = tarefasHoje.map(t => `<div style="display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--border-light);"><span style="font-size:20px;">✅</span><div><strong>${t.titulo}</strong><br><small class="priority-${t.prioridade}">${t.prioridade}</small></div></div>`).join('');
+                }
+            } catch (e) {}
+        }
+
+        async function salvarEvento(e) {
+            e.preventDefault();
+            try {
+                await API.post('/calendario', {
+                    titulo: document.getElementById('evento-titulo').value,
+                    descricao: document.getElementById('evento-descricao').value,
+                    data_evento: document.getElementById('evento-data').value,
+                    hora_evento: document.getElementById('evento-hora').value || null
+                });
+                showToast('Evento criado!', 'success');
+                fecharModal('modal-evento');
+                document.getElementById('form-evento').reset();
+                await carregarEventos();
+            } catch (error) { showToast(error.message, 'error'); }
+        }
+    </script>
+</body>
+</html>

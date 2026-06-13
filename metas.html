@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="escuro">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Organizador Pro - Metas</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <button class="sidebar-toggle">☰</button>
+    <aside class="sidebar">
+        <div class="sidebar-header"><div class="sidebar-logo">OP</div><span class="sidebar-title">Organizador Pro</span></div>
+        <nav class="sidebar-nav">
+            <div class="nav-section"><div class="nav-section-title">Principal</div>
+                <a href="/dashboard" class="nav-item" data-page="dashboard"><span class="nav-icon">📊</span><span class="nav-text">Dashboard</span></a>
+                <a href="/projetos" class="nav-item" data-page="projetos"><span class="nav-icon">📁</span><span class="nav-text">Projetos</span></a>
+                <a href="/tarefas" class="nav-item" data-page="tarefas"><span class="nav-icon">✅</span><span class="nav-text">Tarefas</span></a>
+                <a href="/calendario" class="nav-item" data-page="calendario"><span class="nav-icon">📅</span><span class="nav-text">Calendário</span></a>
+            </div>
+            <div class="nav-section"><div class="nav-section-title">Produtividade</div>
+                <a href="/estudos" class="nav-item" data-page="estudos"><span class="nav-icon">📚</span><span class="nav-text">Estudos</span></a>
+                <a href="/notas" class="nav-item" data-page="notas"><span class="nav-icon">📝</span><span class="nav-text">Notas</span></a>
+                <a href="/metas" class="nav-item active" data-page="metas"><span class="nav-icon">🎯</span><span class="nav-text">Metas</span></a>
+            </div>
+            <div class="nav-section"><div class="nav-section-title">Sistema</div>
+                <a href="/configuracoes" class="nav-item" data-page="configuracoes"><span class="nav-icon">⚙️</span><span class="nav-text">Configurações</span></a>
+            </div>
+        </nav>
+        <div class="sidebar-footer"><div class="user-info-mini"><div class="user-avatar-mini">U</div><span class="user-name-mini">Usuário</span></div></div>
+    </aside>
+
+    <main class="main-content">
+        <div class="topbar">
+            <div><h1 class="page-title">Metas</h1><p class="page-subtitle">Acompanhe suas metas e objetivos</p></div>
+            <div class="topbar-actions"><button class="btn btn-primary" onclick="abrirModal('modal-meta')">+ Nova Meta</button></div>
+        </div>
+
+        <div id="metas-container"><div class="loading-spinner"></div></div>
+
+        <div class="modal-overlay" id="modal-meta">
+            <div class="modal">
+                <div class="modal-header"><h2 class="modal-title" id="modal-meta-title">Nova Meta</h2><button class="modal-close" onclick="fecharModal('modal-meta')">×</button></div>
+                <form id="form-meta" onsubmit="salvarMeta(event)">
+                    <div class="modal-body">
+                        <input type="hidden" id="meta-id">
+                        <div class="form-group"><label class="form-label">Título</label><input type="text" class="form-input" id="meta-titulo" placeholder="Qual sua meta?" required></div>
+                        <div class="form-group"><label class="form-label">Descrição</label><textarea class="form-textarea" id="meta-descricao" placeholder="Detalhes da meta"></textarea></div>
+                        <div class="form-group"><label class="form-label">Progresso (%)</label><input type="number" class="form-input" id="meta-progresso" min="0" max="100" value="0"></div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" onclick="fecharModal('modal-meta')">Cancelar</button>
+                        <button type="submit" class="btn btn-primary">Salvar</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </main>
+
+    <script src="/js/api.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => { if (!verificarAutenticacao()) return; carregarMetas(); });
+
+        async function carregarMetas() {
+            try {
+                const metas = await API.get('/metas');
+                const container = document.getElementById('metas-container');
+
+                if (metas.length === 0) {
+                    container.innerHTML = `<div class="empty-state"><div class="empty-state-icon">🎯</div><h3 class="empty-state-title">Nenhuma meta ainda</h3><p class="empty-state-text">Defina metas para acompanhar seu progresso.</p><button class="btn btn-primary" onclick="abrirModal('modal-meta')">+ Nova Meta</button></div>`;
+                    return;
+                }
+
+                container.innerHTML = `<div class="grid grid-2">${metas.map(m => criarCardMeta(m)).join('')}</div>`;
+            } catch (e) { showToast(e.message, 'error'); }
+        }
+
+        function criarCardMeta(meta) {
+            const cor = meta.progresso >= 75 ? 'success' : meta.progresso >= 40 ? 'warning' : 'danger';
+            return `
+                <div class="card">
+                    <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px;">
+                        <h3 style="font-size:18px;font-weight:700;">${meta.titulo}</h3>
+                        <div style="display:flex;gap:8px;">
+                            <button class="btn-icon" onclick="editarMeta(${meta.id})" style="width:28px;height:28px;">✏️</button>
+                            <button class="btn-icon" onclick="excluirMeta(${meta.id})" style="width:28px;height:28px;">🗑️</button>
+                        </div>
+                    </div>
+                    <p style="color:var(--text-secondary);margin-bottom:16px;font-size:14px;">${meta.descricao || 'Sem descrição'}</p>
+                    <div style="margin-bottom:8px;">
+                        <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px;">
+                            <span>Progresso</span>
+                            <span style="font-weight:700;">${meta.progresso}%</span>
+                        </div>
+                        <div class="progress-bar">
+                            <div class="progress-bar-fill ${cor}" style="width:${meta.progresso}%"></div>
+                        </div>
+                    </div>
+                    <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--text-muted);margin-top:12px;">
+                        <span>Criada em ${formatarData(meta.data_criacao)}</span>
+                        ${meta.concluida ? '<span class="tag tag-success">✓ Concluída</span>' : ''}
+                    </div>
+                </div>
+            `;
+        }
+
+        function editarMeta(id) {
+            API.get(`/metas/${id}`).then(m => {
+                document.getElementById('modal-meta-title').textContent = 'Editar Meta';
+                document.getElementById('meta-id').value = m.id;
+                document.getElementById('meta-titulo').value = m.titulo;
+                document.getElementById('meta-descricao').value = m.descricao || '';
+                document.getElementById('meta-progresso').value = m.progresso;
+                abrirModal('modal-meta');
+            }).catch(e => showToast(e.message, 'error'));
+        }
+
+        async function salvarMeta(e) {
+            e.preventDefault();
+            const id = document.getElementById('meta-id').value;
+            const dados = {
+                titulo: document.getElementById('meta-titulo').value,
+                descricao: document.getElementById('meta-descricao').value,
+                progresso: parseInt(document.getElementById('meta-progresso').value) || 0,
+                concluida: parseInt(document.getElementById('meta-progresso').value) >= 100 ? 1 : 0
+            };
+
+            try {
+                mostrarLoading();
+                if (id) { await API.put(`/metas/${id}`, dados); showToast('Meta atualizada!', 'success'); }
+                else { await API.post('/metas', dados); showToast('Meta criada!', 'success'); }
+                fecharModal('modal-meta');
+                document.getElementById('form-meta').reset();
+                document.getElementById('meta-id').value = '';
+                await carregarMetas();
+                esconderLoading();
+            } catch (error) { esconderLoading(); showToast(error.message, 'error'); }
+        }
+
+        async function excluirMeta(id) {
+            if (!confirm('Excluir meta?')) return;
+            try { await API.delete(`/metas/${id}`); showToast('Meta excluída!', 'success'); await carregarMetas(); }
+            catch (error) { showToast(error.message, 'error'); }
+        }
+    </script>
+</body>
+</html>

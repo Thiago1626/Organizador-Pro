@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="escuro">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Organizador Pro - Projetos</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <button class="sidebar-toggle">☰</button>
+    <aside class="sidebar">
+        <div class="sidebar-header">
+            <div class="sidebar-logo">OP</div>
+            <span class="sidebar-title">Organizador Pro</span>
+        </div>
+        <nav class="sidebar-nav">
+            <div class="nav-section">
+                <div class="nav-section-title">Principal</div>
+                <a href="/dashboard" class="nav-item" data-page="dashboard"><span class="nav-icon">📊</span><span class="nav-text">Dashboard</span></a>
+                <a href="/projetos" class="nav-item active" data-page="projetos"><span class="nav-icon">📁</span><span class="nav-text">Projetos</span></a>
+                <a href="/tarefas" class="nav-item" data-page="tarefas"><span class="nav-icon">✅</span><span class="nav-text">Tarefas</span></a>
+                <a href="/calendario" class="nav-item" data-page="calendario"><span class="nav-icon">📅</span><span class="nav-text">Calendário</span></a>
+            </div>
+            <div class="nav-section">
+                <div class="nav-section-title">Produtividade</div>
+                <a href="/estudos" class="nav-item" data-page="estudos"><span class="nav-icon">📚</span><span class="nav-text">Estudos</span></a>
+                <a href="/notas" class="nav-item" data-page="notas"><span class="nav-icon">📝</span><span class="nav-text">Notas</span></a>
+                <a href="/metas" class="nav-item" data-page="metas"><span class="nav-icon">🎯</span><span class="nav-text">Metas</span></a>
+            </div>
+            <div class="nav-section">
+                <div class="nav-section-title">Sistema</div>
+                <a href="/configuracoes" class="nav-item" data-page="configuracoes"><span class="nav-icon">⚙️</span><span class="nav-text">Configurações</span></a>
+            </div>
+        </nav>
+        <div class="sidebar-footer">
+            <div class="user-info-mini">
+                <div class="user-avatar-mini">U</div>
+                <span class="user-name-mini">Usuário</span>
+            </div>
+        </div>
+    </aside>
+
+    <main class="main-content">
+        <div class="topbar">
+            <div>
+                <h1 class="page-title">Projetos</h1>
+                <p class="page-subtitle">Gerencie seus projetos</p>
+            </div>
+            <div class="topbar-actions">
+                <button class="btn btn-primary" onclick="abrirModal('modal-projeto')">+ Novo Projeto</button>
+            </div>
+        </div>
+
+        <div id="projetos-container">
+            <div class="loading-spinner"></div>
+        </div>
+
+        <!-- Modal de Projeto -->
+        <div class="modal-overlay" id="modal-projeto">
+            <div class="modal">
+                <div class="modal-header">
+                    <h2 class="modal-title" id="modal-projeto-title">Novo Projeto</h2>
+                    <button class="modal-close" onclick="fecharModal('modal-projeto')">×</button>
+                </div>
+                <form id="form-projeto" onsubmit="salvarProjeto(event)">
+                    <div class="modal-body">
+                        <input type="hidden" id="projeto-id">
+                        <div class="form-group">
+                            <label class="form-label">Nome do Projeto</label>
+                            <input type="text" class="form-input" id="projeto-nome" placeholder="Digite o nome do projeto" required>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Descrição</label>
+                            <textarea class="form-textarea" id="projeto-descricao" placeholder="Descrição do projeto"></textarea>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Categoria</label>
+                            <select class="form-select" id="projeto-categoria">
+                                <option value="geral">Geral</option>
+                                <option value="desenvolvimento">Desenvolvimento</option>
+                                <option value="design">Design</option>
+                                <option value="marketing">Marketing</option>
+                                <option value="pessoal">Pessoal</option>
+                                <option value="estudos">Estudos</option>
+                                <option value="trabalho">Trabalho</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" onclick="fecharModal('modal-projeto')">Cancelar</button>
+                        <button type="submit" class="btn btn-primary">Salvar</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </main>
+
+    <script src="/js/api.js"></script>
+    <script>
+        let editandoProjetoId = null;
+
+        document.addEventListener('DOMContentLoaded', async () => {
+            if (!verificarAutenticacao()) return;
+            await carregarProjetos();
+        });
+
+        async function carregarProjetos() {
+            try {
+                const projetos = await API.get('/projetos');
+                const container = document.getElementById('projetos-container');
+
+                if (projetos.length === 0) {
+                    container.innerHTML = `
+                        <div class="empty-state">
+                            <div class="empty-state-icon">📁</div>
+                            <h3 class="empty-state-title">Nenhum projeto ainda</h3>
+                            <p class="empty-state-text">Crie seu primeiro projeto para começar a organizar suas ideias.</p>
+                            <button class="btn btn-primary" onclick="abrirModal('modal-projeto')">+ Criar Projeto</button>
+                        </div>
+                    `;
+                    return;
+                }
+
+                container.innerHTML = `
+                    <div class="grid grid-3" id="projetos-grid">
+                        ${projetos.map(p => criarCardProjeto(p)).join('')}
+                    </div>
+                `;
+            } catch (error) {
+                showToast(error.message, 'error');
+            }
+        }
+
+        function criarCardProjeto(projeto) {
+            const progresso = projeto.progresso || 0;
+            const corProgresso = progresso >= 75 ? 'success' : progresso >= 40 ? 'warning' : 'danger';
+            
+            return `
+                <div class="card" style="cursor:pointer;" onclick="editarProjeto(${projeto.id})">
+                    <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px;">
+                        <div>
+                            <span class="tag tag-${projeto.categoria === 'geral' ? 'info' : 'primary'}">${projeto.categoria || 'Geral'}</span>
+                        </div>
+                        <button class="btn-icon" onclick="event.stopPropagation();excluirProjeto(${projeto.id})" style="width:28px;height:28px;font-size:12px;">🗑️</button>
+                    </div>
+                    <h3 style="font-size:16px;font-weight:600;margin-bottom:8px;">${projeto.nome}</h3>
+                    <p style="font-size:13px;color:var(--text-secondary);margin-bottom:16px;">${projeto.descricao || 'Sem descrição'}</p>
+                    <div style="margin-bottom:8px;">
+                        <div class="progress-bar">
+                            <div class="progress-bar-fill ${corProgresso}" style="width:${progresso}%"></div>
+                        </div>
+                    </div>
+                    <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--text-muted);">
+                        <span>${progresso}% concluído</span>
+                        <span>${formatarData(projeto.data_criacao)}</span>
+                    </div>
+                </div>
+            `;
+        }
+
+        function editarProjeto(id) {
+            editandoProjetoId = id;
+            const projeto = document.querySelector(`[onclick*="editarProjeto(${id})"]`);
+            
+            API.get(`/projetos/${id}`).then(projeto => {
+                document.getElementById('modal-projeto-title').textContent = 'Editar Projeto';
+                document.getElementById('projeto-id').value = projeto.id;
+                document.getElementById('projeto-nome').value = projeto.nome;
+                document.getElementById('projeto-descricao').value = projeto.descricao || '';
+                document.getElementById('projeto-categoria').value = projeto.categoria || 'geral';
+                abrirModal('modal-projeto');
+            }).catch(error => {
+                showToast(error.message, 'error');
+            });
+        }
+
+        async function salvarProjeto(e) {
+            e.preventDefault();
+            const id = document.getElementById('projeto-id').value;
+            const dados = {
+                nome: document.getElementById('projeto-nome').value,
+                descricao: document.getElementById('projeto-descricao').value,
+                categoria: document.getElementById('projeto-categoria').value
+            };
+
+            try {
+                mostrarLoading();
+                if (id) {
+                    await API.put(`/projetos/${id}`, dados);
+                    showToast('Projeto atualizado!', 'success');
+                } else {
+                    await API.post('/projetos', dados);
+                    showToast('Projeto criado!', 'success');
+                }
+                fecharModal('modal-projeto');
+                document.getElementById('form-projeto').reset();
+                document.getElementById('projeto-id').value = '';
+                editandoProjetoId = null;
+                await carregarProjetos();
+                esconderLoading();
+            } catch (error) {
+                esconderLoading();
+                showToast(error.message, 'error');
+            }
+        }
+
+        async function excluirProjeto(id) {
+            if (!confirm('Tem certeza que deseja excluir este projeto?')) return;
+
+            try {
+                await API.delete(`/projetos/${id}`);
+                showToast('Projeto excluído!', 'success');
+                await carregarProjetos();
+            } catch (error) {
+                showToast(error.message, 'error');
+            }
+        }
+
+        // Reset modal quando abrir
+        document.querySelector('[onclick="abrirModal(\'modal-projeto\')"]')?.addEventListener('click', () => {
+            document.getElementById('modal-projeto-title').textContent = 'Novo Projeto';
+            document.getElementById('form-projeto').reset();
+            document.getElementById('projeto-id').value = '';
+            editandoProjetoId = null;
+        });
+    </script>
+</body>
+</html>

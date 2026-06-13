@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="escuro">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Organizador Pro - Estudos</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    <button class="sidebar-toggle">☰</button>
+    <aside class="sidebar">
+        <div class="sidebar-header"><div class="sidebar-logo">OP</div><span class="sidebar-title">Organizador Pro</span></div>
+        <nav class="sidebar-nav">
+            <div class="nav-section"><div class="nav-section-title">Principal</div>
+                <a href="/dashboard" class="nav-item" data-page="dashboard"><span class="nav-icon">📊</span><span class="nav-text">Dashboard</span></a>
+                <a href="/projetos" class="nav-item" data-page="projetos"><span class="nav-icon">📁</span><span class="nav-text">Projetos</span></a>
+                <a href="/tarefas" class="nav-item" data-page="tarefas"><span class="nav-icon">✅</span><span class="nav-text">Tarefas</span></a>
+                <a href="/calendario" class="nav-item" data-page="calendario"><span class="nav-icon">📅</span><span class="nav-text">Calendário</span></a>
+            </div>
+            <div class="nav-section"><div class="nav-section-title">Produtividade</div>
+                <a href="/estudos" class="nav-item active" data-page="estudos"><span class="nav-icon">📚</span><span class="nav-text">Estudos</span></a>
+                <a href="/notas" class="nav-item" data-page="notas"><span class="nav-icon">📝</span><span class="nav-text">Notas</span></a>
+                <a href="/metas" class="nav-item" data-page="metas"><span class="nav-icon">🎯</span><span class="nav-text">Metas</span></a>
+            </div>
+            <div class="nav-section"><div class="nav-section-title">Sistema</div>
+                <a href="/configuracoes" class="nav-item" data-page="configuracoes"><span class="nav-icon">⚙️</span><span class="nav-text">Configurações</span></a>
+            </div>
+        </nav>
+        <div class="sidebar-footer"><div class="user-info-mini"><div class="user-avatar-mini">U</div><span class="user-name-mini">Usuário</span></div></div>
+    </aside>
+
+    <main class="main-content">
+        <div class="topbar">
+            <div><h1 class="page-title">Estudos</h1><p class="page-subtitle">Controle suas horas de estudo</p></div>
+            <div class="topbar-actions"><button class="btn btn-primary" onclick="abrirModal('modal-estudo')">+ Registrar Estudo</button></div>
+        </div>
+
+        <div class="stats-grid" id="stats-estudos">
+            <div class="stat-card"><div class="stat-icon">📚</div><div class="stat-value" id="total-horas">0h</div><div class="stat-label">Total de Horas</div></div>
+            <div class="stat-card"><div class="stat-icon">📖</div><div class="stat-value" id="total-materias">0</div><div class="stat-label">Matérias</div></div>
+        </div>
+
+        <div class="grid grid-2" style="margin-bottom:20px;">
+            <div class="card"><div class="card-header"><h3 class="card-title">Horas por Matéria</h3></div><canvas id="chart-estudos-materias" height="200"></canvas></div>
+            <div class="card"><div class="card-header"><h3 class="card-title">Registros Recentes</h3></div><div id="estudos-recentes"><div class="loading-spinner"></div></div></div>
+        </div>
+
+        <div class="modal-overlay" id="modal-estudo">
+            <div class="modal">
+                <div class="modal-header"><h2 class="modal-title">Registrar Estudo</h2><button class="modal-close" onclick="fecharModal('modal-estudo')">×</button></div>
+                <form id="form-estudo" onsubmit="salvarEstudo(event)">
+                    <div class="modal-body">
+                        <div class="form-group"><label class="form-label">Matéria</label><input type="text" class="form-input" id="estudo-materia" placeholder="Ex: Matemática" required></div>
+                        <div class="grid grid-2">
+                            <div class="form-group"><label class="form-label">Horas Estudadas</label><input type="number" step="0.5" class="form-input" id="estudo-horas" placeholder="2.5" required></div>
+                            <div class="form-group"><label class="form-label">Meta Semanal (h)</label><input type="number" step="0.5" class="form-input" id="estudo-meta" placeholder="10"></div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" onclick="fecharModal('modal-estudo')">Cancelar</button>
+                        <button type="submit" class="btn btn-primary">Salvar</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </main>
+
+    <script src="/js/api.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', async () => {
+            if (!verificarAutenticacao()) return;
+            await carregarEstudos();
+            await carregarEstatisticas();
+        });
+
+        async function carregarEstudos() {
+            try {
+                const estudos = await API.get('/estudos');
+                const container = document.getElementById('estudos-recentes');
+                const recentes = estudos.slice(0, 10);
+                
+                if (recentes.length === 0) {
+                    container.innerHTML = '<p style="color:var(--text-muted);padding:20px 0;">Nenhum registro de estudo ainda.</p>';
+                    return;
+                }
+                
+                container.innerHTML = recentes.map(e => `
+                    <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--border-light);">
+                        <div><strong>${e.materia}</strong><br><small style="color:var(--text-muted)">${formatarData(e.data_registro)}</small></div>
+                        <span style="font-weight:700;color:var(--accent-primary);">${e.horas_estudadas}h</span>
+                    </div>
+                `).join('');
+            } catch (e) { showToast(e.message, 'error'); }
+        }
+
+        async function carregarEstatisticas() {
+            try {
+                const stats = await API.get('/estudos/estatisticas?periodo=ano');
+                document.getElementById('total-horas').textContent = stats.total_geral + 'h';
+                document.getElementById('total-materias').textContent = stats.materias.length;
+
+                if (stats.materias.length > 0) {
+                    new Chart(document.getElementById('chart-estudos-materias'), {
+                        type: 'bar',
+                        data: {
+                            labels: stats.materias.map(m => m.materia),
+                            datasets: [{
+                                label: 'Horas',
+                                data: stats.materias.map(m => m.total_horas),
+                                backgroundColor: ['#7c5cfc', '#51cf66', '#fcc419', '#ff6b6b', '#22b8cf', '#5b8def'],
+                                borderRadius: 4
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            plugins: { legend: { display: false } },
+                            scales: { y: { beginAtZero: true } }
+                        }
+                    });
+                }
+            } catch (e) {}
+        }
+
+        async function salvarEstudo(e) {
+            e.preventDefault();
+            try {
+                await API.post('/estudos', {
+                    materia: document.getElementById('estudo-materia').value,
+                    horas_estudadas: parseFloat(document.getElementById('estudo-horas').value),
+                    meta_semanal: parseFloat(document.getElementById('estudo-meta').value) || 10
+                });
+                showToast('Estudo registrado!', 'success');
+                fecharModal('modal-estudo');
+                document.getElementById('form-estudo').reset();
+                await carregarEstudos();
+                await carregarEstatisticas();
+            } catch (error) { showToast(error.message, 'error'); }
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="escuro">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Organizador Pro - Notas</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <button class="sidebar-toggle">☰</button>
+    <aside class="sidebar">
+        <div class="sidebar-header"><div class="sidebar-logo">OP</div><span class="sidebar-title">Organizador Pro</span></div>
+        <nav class="sidebar-nav">
+            <div class="nav-section"><div class="nav-section-title">Principal</div>
+                <a href="/dashboard" class="nav-item" data-page="dashboard"><span class="nav-icon">📊</span><span class="nav-text">Dashboard</span></a>
+                <a href="/projetos" class="nav-item" data-page="projetos"><span class="nav-icon">📁</span><span class="nav-text">Projetos</span></a>
+                <a href="/tarefas" class="nav-item" data-page="tarefas"><span class="nav-icon">✅</span><span class="nav-text">Tarefas</span></a>
+                <a href="/calendario" class="nav-item" data-page="calendario"><span class="nav-icon">📅</span><span class="nav-text">Calendário</span></a>
+            </div>
+            <div class="nav-section"><div class="nav-section-title">Produtividade</div>
+                <a href="/estudos" class="nav-item" data-page="estudos"><span class="nav-icon">📚</span><span class="nav-text">Estudos</span></a>
+                <a href="/notas" class="nav-item active" data-page="notas"><span class="nav-icon">📝</span><span class="nav-text">Notas</span></a>
+                <a href="/metas" class="nav-item" data-page="metas"><span class="nav-icon">🎯</span><span class="nav-text">Metas</span></a>
+            </div>
+            <div class="nav-section"><div class="nav-section-title">Sistema</div>
+                <a href="/configuracoes" class="nav-item" data-page="configuracoes"><span class="nav-icon">⚙️</span><span class="nav-text">Configurações</span></a>
+            </div>
+        </nav>
+        <div class="sidebar-footer"><div class="user-info-mini"><div class="user-avatar-mini">U</div><span class="user-name-mini">Usuário</span></div></div>
+    </aside>
+
+    <main class="main-content">
+        <div class="topbar">
+            <div><h1 class="page-title">Notas</h1><p class="page-subtitle">Suas anotações com salvamento automático</p></div>
+            <div class="topbar-actions">
+                <select class="form-select" id="filtro-categoria" onchange="carregarNotas()" style="width:auto;">
+                    <option value="">Todas categorias</option>
+                    <option value="geral">Geral</option>
+                    <option value="pessoal">Pessoal</option>
+                    <option value="trabalho">Trabalho</option>
+                    <option value="estudos">Estudos</option>
+                    <option value="ideias">Ideias</option>
+                </select>
+                <button class="btn btn-primary" onclick="criarNota()">+ Nova Nota</button>
+            </div>
+        </div>
+
+        <div class="note-editor">
+            <div class="note-list" id="notas-lista"><div class="loading-spinner"></div></div>
+            <div class="note-content" id="nota-editor" style="display:none;">
+                <input type="hidden" id="nota-id">
+                <input type="text" class="form-input" id="nota-titulo" placeholder="Título da nota..." style="font-size:20px;font-weight:700;border:none;background:transparent;padding:0 0 16px 0;" oninput="autoSalvar()">
+                <textarea class="note-content-input" id="nota-conteudo" placeholder="Comece a escrever..." oninput="autoSalvar()"></textarea>
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;">
+                    <select class="form-select" id="nota-categoria" onchange="autoSalvar()" style="width:auto;">
+                        <option value="geral">Geral</option>
+                        <option value="pessoal">Pessoal</option>
+                        <option value="trabalho">Trabalho</option>
+                        <option value="estudos">Estudos</option>
+                        <option value="ideias">Ideias</option>
+                    </select>
+                    <span id="status-salvamento" style="font-size:12px;color:var(--text-muted);">Pronto</span>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script src="/js/api.js"></script>
+    <script>
+        let timerAutoSave = null;
+        let notaAtualId = null;
+
+        document.addEventListener('DOMContentLoaded', () => { if (!verificarAutenticacao()) return; carregarNotas(); });
+
+        async function carregarNotas() {
+            const categoria = document.getElementById('filtro-categoria').value;
+            try {
+                const notas = await API.get(`/notas${categoria ? `?categoria=${categoria}` : ''}`);
+                const lista = document.getElementById('notas-lista');
+
+                if (notas.length === 0) {
+                    lista.innerHTML = `<div class="empty-state" style="padding:30px 16px;"><div class="empty-state-icon" style="font-size:40px;">📝</div><h3 class="empty-state-title">Nenhuma nota</h3><p class="empty-state-text">Crie sua primeira nota</p></div>`;
+                    document.getElementById('nota-editor').style.display = 'none';
+                    return;
+                }
+
+                lista.innerHTML = notas.map(n => `
+                    <div class="note-item ${n.id == notaAtualId ? 'active' : ''}" onclick="selecionarNota(${n.id})">
+                        <div class="note-item-title">${n.titulo || 'Sem título'}</div>
+                        <div class="note-item-preview">${n.categoria}</div>
+                        <div class="note-item-date">${formatarDataHora(n.data_atualizacao)}</div>
+                    </div>
+                `).join('');
+
+                if (!notaAtualId && notas.length > 0) {
+                    selecionarNota(notas[0].id);
+                }
+            } catch (e) { showToast(e.message, 'error'); }
+        }
+
+        async function selecionarNota(id) {
+            notaAtualId = id;
+            try {
+                const nota = await API.get(`/notas/${id}`);
+                document.getElementById('nota-editor').style.display = 'flex';
+                document.getElementById('nota-id').value = nota.id;
+                document.getElementById('nota-titulo').value = nota.titulo;
+                document.getElementById('nota-conteudo').value = nota.conteudo;
+                document.getElementById('nota-categoria').value = nota.categoria;
+                carregarNotas();
+            } catch (e) { showToast(e.message, 'error'); }
+        }
+
+        async function criarNota() {
+            try {
+                const nota = await API.post('/notas', { titulo: 'Nova Nota', conteudo: '' });
+                notaAtualId = nota.id;
+                await carregarNotas();
+                document.getElementById('nota-titulo').focus();
+            } catch (e) { showToast(e.message, 'error'); }
+        }
+
+        function autoSalvar() {
+            const status = document.getElementById('status-salvamento');
+            status.textContent = 'Salvando...';
+            status.style.color = 'var(--accent-warning)';
+
+            clearTimeout(timerAutoSave);
+            timerAutoSave = setTimeout(async () => {
+                const id = document.getElementById('nota-id').value;
+                if (!id) return;
+                try {
+                    await API.put(`/notas/${id}`, {
+                        titulo: document.getElementById('nota-titulo').value,
+                        conteudo: document.getElementById('nota-conteudo').value,
+                        categoria: document.getElementById('nota-categoria').value
+                    });
+                    status.textContent = 'Salvo ✓';
+                    status.style.color = 'var(--accent-success)';
+                    setTimeout(() => { status.textContent = 'Pronto'; status.style.color = 'var(--text-muted)'; }, 2000);
+                } catch (e) {
+                    status.textContent = 'Erro ao salvar';
+                    status.style.color = 'var(--accent-danger)';
+                }
+            }, 1000);
+        }
+    </script>
+</body>
+</html>
